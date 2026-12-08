@@ -35,6 +35,7 @@ Android library (Kotlin) that zips and unzips files through `DocumentFile` / Sto
 
 ## Constraints
 
+- Zip format only. Support for 7z, tar.gz, tar.xz and other formats was dropped on purpose (2026-12-08); don't propose it again.
 - No third-party libraries for new features: use only the Android SDK and `java.*` (the user's decision, 2026-12-08). Existing deps: AndroidX appcompat/core/documentfile and `kotlinx-coroutines-android`.
 
 ## Behaviour notes / known gaps

@@ -28,6 +28,8 @@ _Prepared 2026-12-08 against `master` @ 97f2a4d._
 
 ## 2. Comparable open-source libraries
 
+Some of these libraries handle other archive formats as well; wZip deliberately stays zip-only, so only their zip features are relevant here.
+
 | Library | Language | Main capabilities | Notes |
 |---|---|---|---|
 | **[zip4j](https://github.com/srikanth-lingala/zip4j)** | Java | Create, extract, add to and remove from zips; AES-128/256 and ZipCrypto passwords; split archives (`.z01…`); `ProgressMonitor`; can run in a background thread; folders and recursion; compression level; Zip64; streams | The most widely used zip library on Android. Supports JDK 7 for older Android versions |
@@ -63,7 +65,7 @@ _Prepared 2026-12-08 against `master` @ 97f2a4d._
 
 ### Lower priority: wider scope
 17. **Split or spanned archives** (zip4j).
-18. **Other formats:** RAR (extract only, Mzip). For 7z, `.tar.gz` and `.tar.xz` see the wishlist in section 4.
+18. **Other formats (out of scope):** wZip supports only the zip format. Creating or extracting 7z, tar.gz, tar.xz, RAR and similar formats was considered and dropped (2026-12-08) because it adds complexity and, for 7z and xz, third-party dependencies.
 19. **Integrity checking and test mode** (CRC verification without writing output).
 20. **Java-friendly builder or options object** in place of positional parameters.
 21. **Unit and instrumented tests, CI, and published KDoc.**
@@ -96,29 +98,11 @@ _Prepared 2026-12-08 against `master` @ 97f2a4d._
 
 Implemented with only the Android SDK and `java.*` (no new dependencies). Items 9, 14 and 15 share `WZipOptions`, whose builder also covers lower-priority item 20. Item 11 reads the central directory with a small `java.nio` reader (`CentralDirectory.kt`), which works for files and for seekable `content://` descriptors; other sources are scanned with `ZipInputStream`. Item 12 extracts in one streaming pass, skipping unselected entries. Item 15's timestamps can only be applied to `File`/`file://` destinations, because the Storage Access Framework can't set them.
 
-## 4. Wishlist: more archive formats
-
-wZip should create and extract the most widely used formats beyond `.zip`:
-
-| Format | Create | Extract | How it could be built | Notes |
-|---|---|---|---|---|
-| **.7z** | ✅ wanted | ✅ wanted | Commons Compress `SevenZOutputFile` / `SevenZFile` | LZMA/LZMA2 needs `org.tukaani:xz` as well. These classes need a `SeekableByteChannel`, so a SAF `Uri` has to be opened as a `ParcelFileDescriptor` and wrapped in a `FileChannel` (it can't be a plain stream). Commons Compress reads encrypted 7z but can only write unencrypted 7z |
-| **.tar.gz** (`.tgz`) | ✅ wanted | ✅ wanted | `TarArchiveOutputStream` over `GzipCompressorOutputStream`, or the JDK's `java.util.zip.GZIPOutputStream` | Stream-based, so it fits `ContentResolver` streams directly. Keeps folder trees and file modes |
-| **.tar.xz** (`.txz`) | ✅ wanted | ✅ wanted | `TarArchiveOutputStream` over `XZCompressorOutputStream` | Needs `org.tukaani:xz`. Compresses better than gzip but is slower and uses more memory, so expose a preset setting (0–9) |
-
-**What this means for the API**
-- Add an `ArchiveFormat` enum (`ZIP`, `SEVEN_Z`, `TAR_GZ`, `TAR_XZ`) to the zip options, and detect the format on extraction from the file extension or its magic bytes.
-- Rename the callbacks so they aren't zip-specific (for example `onArchiveComplete` / `onExtractComplete`), or add parallel ones and keep the old names for compatibility.
-- Recursive folder support (gap item 1) is a prerequisite, because tar archives are mostly used for folder trees.
-- Apply the same path sanitising (Zip Slip) to tar and 7z entries.
-- Dependency cost: `commons-compress` plus `xz` adds roughly 1 MB before shrinking. Consider a separate optional artifact (for example `wzip-formats`) so apps that only need zip stay small.
-
-## 5. Suggested roadmap
+## 4. Suggested roadmap
 1. Fix the correctness issues (items 1–3) and lower `minSdk`.
 2. Add an options object plus progress, cancellation and coroutine APIs (items 4–6, 9, 14, 20).
 3. Add listing, single-entry extraction and Zip64 testing (items 10–12).
 4. Add encryption (item 8), either by building it in or by wrapping zip4j behind wZip's SAF-friendly API.
-5. Add `.tar.gz` and `.tar.xz` first, because they are stream-based and simple, then `.7z` (section 4).
 
 ## Sources
 - zip4j README: https://sources.debian.org/src/zip4j/2.11.5-1/README.md
