@@ -8,7 +8,7 @@ An android library the provides zip and unzip functionality. This uses the defau
 maven { url 'https://jitpack.io' }
 
 dependencies {
-    implementation 'com.github.wwdablu:wZip:x.y.z'
+    implementation 'com.github.wwdablu:wZip:2.0.0'
 }
 ~~~  
 
@@ -35,13 +35,38 @@ unzip(this@MainActivity, // Context
       this@MainActivity) // Callback implementation
 ~~~  
 
-wZip also provides 4 callback methods to notify the states of the process.  
+Folders in the list are zipped recursively and keep their paths; unzip recreates the folder tree. Entries with unsafe paths (absolute or containing `..`) make unzip fail instead of writing outside the destination. Files that already exist in the destination are overwritten.
+
+Both methods return a `WZipTask`. Call `cancel()` on it to stop the operation; the partial output is deleted.
+~~~
+val task = zip(context, dfList, it, "Zipper", callback)
+task.cancel()
+~~~
+
+wZip provides these callbacks. They arrive on the main thread unless you pass `deliverOnMainThread = false`.
 ~~~  
 fun onStart(worker: String, mode: Mode)
 fun onZipComplete(worker: String, zipFile: DocumentFile)
 fun onUnzipComplete(worker: String, extractedFolder: DocumentFile)
 fun onError(worker: String, e: Exception, mode: Mode)
+fun onProgress(worker: String, mode: Mode, progress: WZipProgress) // optional, at most every 100 ms
+fun onCancelled(worker: String, mode: Mode)                         // optional
 ~~~
+
+### Coroutines
+~~~
+val zipFile = WZip.zipAwait(context, dfList, destination) { progress -> /* IO thread */ }
+val folder = WZip.unzipAwait(context, zipFile, destinationFolder)
+~~~
+Cancelling the coroutine cancels the operation and deletes the partial output. Errors are thrown as exceptions.
+
+Requires Android 12 (API 31) or later.
+
+## Migrating from 1.x
+Version 2.0.0 has breaking changes; see [CHANGELOG.md](CHANGELOG.md). In short:
+- Callbacks now arrive on the main thread. Pass `deliverOnMainThread = false` for the 1.x behaviour.
+- `zip` / `unzip` return a `WZipTask`; rebuild any code compiled against 1.x.
+- `minSdk` is now 31.
   
 ## Note
 It uses DocumentFile for access to the files and creating the ZIP file.

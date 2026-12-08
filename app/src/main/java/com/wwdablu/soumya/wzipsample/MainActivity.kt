@@ -2,45 +2,59 @@ package com.wwdablu.soumya.wzipsample
 
 import android.os.Bundle
 import android.os.Environment
-import android.os.SystemClock
 import android.util.Log
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.documentfile.provider.DocumentFile
-import com.wwdablu.soumya.wzip.WZip
 import com.wwdablu.soumya.wzip.WZip.Companion.unzip
 import com.wwdablu.soumya.wzip.WZip.Companion.zip
 import com.wwdablu.soumya.wzip.WZipCallback
-import java.util.LinkedList
+import com.wwdablu.soumya.wzip.WZipProgress
+import com.wwdablu.soumya.wzip.WZipTask
 
 class MainActivity : AppCompatActivity(), WZipCallback {
+
+    private var currentTask: WZipTask? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         prepare()
     }
 
+    override fun onDestroy() {
+        currentTask?.cancel()
+        super.onDestroy()
+    }
+
     private fun prepare() {
+        val documents = DocumentFile.fromFile(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+        )
 
-        showConsole("All files present under Documents folder")
+        // Source folder with a nested sub-folder, so the archive keeps a folder tree.
+        val source = documents.createDirectory("msdir") ?: return showConsole("Unable to create msdir")
+        createDummyFile(source, "test_1.txt")
+        createDummyFile(source, "test_2.txt")
+        source.createDirectory("inner")?.let { createDummyFile(it, "test_3.txt") }
 
-        //Create dummy files for testing
-        createDummyFiles()
+        val archive = documents.findFile("wzip_test.zip")
+            ?: documents.createFile("application/zip", "wzip_test.zip")?.also { it.renameTo("wzip_test.zip") }
+            ?: return showConsole("Unable to create wzip_test.zip")
 
-        //Fetch the files
-        val testDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-        DocumentFile.fromFile(testDir).createDirectory("msdir")?.run {
-            val df = listFiles()
-            val dfList: MutableList<DocumentFile> = LinkedList()
-            for (d in df) {
-                dfList.add(d)
-            }
+        showConsole("Zipping folder ${source.name}")
+        currentTask = zip(this, listOf(source), archive, "Zipper", this)
+    }
 
-            createFile("application/zip", "test.zip")?.let {
-                it.renameTo("test.zip")
-                zip(this@MainActivity, dfList, it, "Zipper", this@MainActivity)
-            }
+    private fun createDummyFile(folder: DocumentFile, name: String) {
+        try {
+            val file = folder.findFile(name)
+                ?: folder.createFile("text/plain", name)?.also { it.renameTo(name) }
+                ?: return
+            contentResolver.openOutputStream(file.uri, "wt")?.use { it.write("Hello World".toByteArray()) }
+            showConsole("Created dummy file: ${folder.name}/${file.name}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Unable to create $name", e)
         }
     }
 
@@ -50,55 +64,38 @@ class MainActivity : AppCompatActivity(), WZipCallback {
         }
     }
 
-    private fun createDummyFiles() {
-        var fileIndex = 0
-        while (fileIndex++ != 2) {
-            try {
-                val testDir =
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-
-                DocumentFile.fromFile(testDir).createDirectory("msdir")?.let { documentFile ->
-                    documentFile.createFile("text/plain", "empty")?.let {
-                        it.renameTo("test_$fileIndex.txt")
-                        contentResolver.openOutputStream(it.uri)
-                            .use { os -> os!!.write("Hello World".toByteArray()) }
-                        showConsole("Created dummy file: ${it.name}")
-                    }
-                }
-
-            } catch (e: Exception) {
-                e.printStackTrace()
-                fileIndex = Int.MAX_VALUE
-            }
-        }
+    override fun onStart(worker: String, mode: WZipCallback.Mode) {
+        showConsole("$worker: ${mode.name} started")
     }
 
-    override fun onStart(worker: String, mode: WZipCallback.Mode) {
-        Log.d(TAG, "onStart: " + mode.name + " has been started for " + worker)
+    override fun onProgress(worker: String, mode: WZipCallback.Mode, progress: WZipProgress) {
+        val percent = if (progress.fraction >= 0) "${(progress.fraction * 100).toInt()}%" else "?"
+        showConsole("$worker: $percent, ${progress.entriesProcessed} entries")
     }
 
     override fun onZipComplete(worker: String, zipFile: DocumentFile) {
-        Log.d(MainActivity::class.java.simpleName, "Zip ops completed for identifier $worker")
-        showConsole("Zip ops completed for identifier " + worker + " for " + zipFile.name)
+        showConsole("$worker: created ${zipFile.name} (${zipFile.length()} bytes)")
 
-        val testDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-        DocumentFile.fromFile(testDir).createDirectory("msdir_extracted")?.let {
-            unzip(this, zipFile, it, "Unzipper", this)
+        val documents = DocumentFile.fromFile(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+        )
+        documents.createDirectory("msdir_extracted")?.let {
+            showConsole("Extracting files")
+            currentTask = unzip(this, zipFile, it, "Unzipper", this)
         }
-
-        showConsole("Extracting files")
     }
 
     override fun onUnzipComplete(worker: String, extractedFolder: DocumentFile) {
-        Log.d(TAG, "onUnzipComplete: " + worker + " has done unzip at " + extractedFolder.name)
-        showConsole(worker + " has done unzip at " + extractedFolder.name)
+        showConsole("$worker: extracted into ${extractedFolder.name}")
+    }
+
+    override fun onCancelled(worker: String, mode: WZipCallback.Mode) {
+        showConsole("$worker: ${mode.name} cancelled")
     }
 
     override fun onError(worker: String, e: Exception, mode: WZipCallback.Mode) {
-        Log.d(
-            TAG, "onError: " + worker + " has encountered an exception " + e.message +
-                    " during " + mode.name
-        )
+        Log.e(TAG, "$worker failed during ${mode.name}", e)
+        showConsole("$worker: ${mode.name} failed: ${e.message}")
     }
 
     companion object {
