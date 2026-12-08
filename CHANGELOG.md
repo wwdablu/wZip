@@ -7,7 +7,7 @@ This is a major release: code compiled against 1.x must be rebuilt, and the call
 ### Breaking changes
 - `WZip.zip` and `WZip.unzip` now return a `WZipTask` instead of `Unit`. Existing calls still compile, but code compiled against 1.x without being rebuilt fails with `NoSuchMethodError`.
 - Callbacks now arrive on the **main thread** by default. Pass `deliverOnMainThread = false` to get them on the worker thread as in 1.x. Don't block the main thread waiting for a callback.
-- Unzip overwrites files that already exist in the destination folder.
+- Unzip overwrites files that already exist in the destination folder by default. Use `WZipOptions.ConflictPolicy.SKIP` or `RENAME` to change this.
 - Unzip reports `InvalidParameterException` through `onError` when the zip file doesn't exist.
 - The public `BaseWorker` class has been removed.
 - `minSdk` is 31 (Android 12).

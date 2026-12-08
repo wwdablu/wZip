@@ -1,30 +1,37 @@
 # wZip — Feature Inventory and Gap Analysis
 
-_Prepared 2026-12-08 against `master` @ 97f2a4d._
+_First prepared 2026-12-08 against `master` @ 97f2a4d (version 1.2.0). Updated 2026-12-09 for version 2.0.0 on the `enhancements_2_0_0` branch._
 
-## 1. Features currently in wZip
+## 1. Features in wZip 2.0.0
 
-| Area | What exists today | Where |
+| Area | What exists | Where |
 |---|---|---|
-| Public API | `WZip.zip(...)` and `WZip.unzip(...)`, Kotlin companion methods marked `@JvmStatic` so they can be called from Java | `WZip.kt` |
-| Storage access | Input and output are `DocumentFile`s, read and written through `ContentResolver`, so they work with Storage Access Framework URIs (scoped storage) | all workers |
-| Zip creation | Takes a list of files and writes each one as a top-level entry named after `DocumentFile.name`, using DEFLATE (the `ZipOutputStream` default) with a 256 KiB buffer | `WZipWorker.kt` |
-| Extraction | Reads entries with `ZipInputStream` and creates a file for each one in the target folder | `WUnzipWorker.kt` |
-| Threading | Each call starts its own `Thread` and does not block the caller | `BaseWorker.kt`, `WZip.kt` |
-| Callbacks | `onStart`, `onZipComplete`, `onUnzipComplete`, `onError`, each with a worker id and a `Mode` (ZIP/UNZIP) | `WZipCallback.kt` |
-| Input validation | Zip: the file list is not empty and the destination exists as a file. Unzip: the destination is an existing, non-virtual directory. Invalid input is reported through `onError(InvalidParameterException)` | `WZip.kt` |
-| Distribution | Published on JitPack as `com.github.wwdablu:wZip` | README |
-| Sample app | Demo that zips and then unzips files | `app/` |
+| Public API | `WZip.zip`, `WZip.unzip` and `WZip.list`, callable from Kotlin and Java (`@JvmStatic`, `@JvmOverloads`) | `WZip.kt` |
+| Coroutines | `zipAwait`, `unzipAwait` and `listAwait` run on `Dispatchers.IO`; cancelling the coroutine cancels the operation | `WZip.kt` |
+| Sources and targets | `WZipSource` / `WZipTarget` wrap a `DocumentFile`, `File`, `Uri` (`content://` document or tree, `file://`) or stream. The original `DocumentFile`-only functions still exist | `WZipSource.kt`, `Resolver.kt` |
+| Zip creation | Files and folders, with folders added recursively and entries keeping relative paths. STORED or DEFLATED compression, level 0–9. Archive comment. File times stored. The archive being written is never added to itself | `ArchiveEngine.kt` |
+| Extraction | Recreates the folder tree, including empty folders. 256 KB buffered copy. MIME type from the file extension. Conflict policy `OVERWRITE` (default), `SKIP` or `RENAME`. Extract everything or only selected entries (`extractOnly`, `WZipEntryFilter`). Restores file and folder times for `File` destinations | `ArchiveEngine.kt` |
+| Listing | Entry name, folder flag, sizes, CRC, time, comment and method, plus the archive comment, without extracting. Random access through the central directory for files and seekable `content://` documents; streams are scanned instead | `CentralDirectory.kt`, `ArchiveEngine.kt` |
+| Security | Entries with absolute, drive-letter, `..` or NUL paths make extraction fail before anything is written outside the destination (Zip Slip) | `EntryPaths.kt` |
+| Character sets | Charset for entry names and comments not flagged as UTF-8 (default UTF-8) | `WZipOptions.kt` |
+| Threading | Each callback-based call runs on its own `wZip-<id>` thread. Callbacks arrive on the main thread by default (`deliverOnMainThread`) | `WZip.kt`, `DispatchingCallback.kt` |
+| Callbacks | `onStart`, `onZipComplete` (with a `DocumentFile` or a `WZipTarget`), `onUnzipComplete`, `onError`, and optional `onProgress` and `onCancelled` | `WZipCallback.kt` |
+| Progress | `WZipProgress` with bytes and entries processed, totals and the current entry, at most every 100 ms | `ProgressReporter.kt` |
+| Cancellation | `WZipTask.cancel()`; the partial archive, or everything extraction created, is deleted | `WZipTask.kt`, `ArchiveEngine.kt` |
+| Error reporting | Every failure, including invalid input and streams that can't be opened, reaches `onError` (or is thrown by the suspend functions) | `WZip.kt` |
+| Dependencies | Only the Android SDK, `java.util.zip` / `java.nio`, AndroidX and `kotlinx-coroutines-android` | `wzip/build.gradle` |
+| Platform | `minSdk` 31 (Android 12), `targetSdk` 34 | `wzip/build.gradle` |
+| Tests | 19 JVM unit tests and 29 instrumented tests (passing on an Android 15 emulator) | `wzip/src/test`, `wzip/src/androidTest` |
+| Distribution | Version 2.0.0, set up for JitPack (`maven-publish`, `jitpack.yml` with JDK 17) | `wzip/build.gradle`, `jitpack.yml` |
 
-### Limitations of the current features
-- Folders are not added recursively, and zip entries have no paths: the archive is always flat.
-- On unzip, entry paths are not turned into subfolders, folder entries are not handled, and every file is created as `text/plain`.
-- Unzip copies one byte at a time with `zis.read()`, which is very slow for large archives.
-- An error while opening a stream happens outside the `try`, so the thread crashes instead of calling `onError`.
-- Callbacks run on the worker thread, so the caller has to switch to the main thread itself.
-- There is no way to cancel an operation or track its progress.
-- `minSdk 31` means the library runs only on Android 12 and later (it was 34 when this analysis started).
-- There are no real tests.
+### Current limitations
+- Zip format only (by choice; see item 18).
+- Zip64 archives (over 4 GB or 65,535 entries) are untested. Listing them falls back to a scan.
+- Unzip progress counts bytes read from the archive, not extracted bytes, and has no total entry count.
+- Timestamps can only be restored to `File` / `file://` destinations, because the Storage Access Framework can't set them.
+- Listing a stream, or a provider without random access, can't return comments.
+- `onProgress` for the suspend functions is called on the IO thread.
+- Requires Android 12 or later.
 
 ## 2. Comparable open-source libraries
 
@@ -41,68 +48,57 @@ Some of these libraries handle other archive formats as well; wZip deliberately 
 | **[Mzip-Android](https://github.com/yanshaohua1/Mzip-Android)** | Java/native | Zip and RAR extraction | Covers multiple formats |
 | **Okio `FileSystem.openZip`** | Kotlin | Read-only zip filesystem with random access to entries | Part of Okio, which is already common in Android apps |
 
-## 3. Features wZip lacks (ordered by likely value)
+## 3. Gap analysis and status
 
-### High priority: correctness and basics
-1. **Recursive folders and entry paths.** Every library above can zip a folder tree and restore it on extraction. wZip flattens everything.
-2. **Fast, safe extraction.** Use buffered copies instead of byte-by-byte reads. Sanitise entry names to guard against Zip Slip (`../` paths). Infer the MIME type from the file extension.
-3. **Reliable error reporting.** Every failure, including stream opening, should reach `onError`.
-4. **Progress reporting** with bytes and entries done out of the total (zip4j `ProgressMonitor`, SimpleStorage callbacks).
-5. **Cancellation** of a running job (zip4j, SimpleStorage).
-6. **Callbacks on the main thread, or coroutine/`suspend` and `Flow` APIs** (SimpleStorage uses coroutines). The raw-`Thread` model is out of date.
-7. **Lower `minSdk`.** Competitors support API 16–21. The current API 34 minimum excludes most devices.
+The gaps found in the 1.2.0 review, ordered by value, and what happened to each. Items were selected on 2026-12-08; everything marked done is on `enhancements_2_0_0`.
 
-### Medium priority: zip feature parity
-8. **Password protection and encryption** (AES-256 / ZipCrypto), the main reason teams choose zip4j.
-9. **Choice of compression level and method** (STORE vs DEFLATE, levels 0–9).
-10. **Zip64** for archives over 4 GB or with more than 65,535 entries. `java.util.zip` supports this partly, but it hasn't been tested in wZip.
-11. **Listing and inspecting entries** without extracting them: names, sizes, CRCs and timestamps (AndroidZip, Okio, zip4j).
-12. **Extracting a single entry or a selected set.**
-13. **Changing an existing archive:** adding, removing or renaming entries (zip4j, Kzip).
-14. **Conflict policy on extraction** (overwrite, skip or rename). SimpleStorage offers this.
-15. **Keeping metadata:** timestamps, comments, and UTF-8 names via an explicit charset option.
-16. **Stream and `File`/`Uri` input,** not only `DocumentFile`.
+| # | Priority | Item | Status | Notes |
+|---|---|---|---|---|
+| 1 | High | Recursive folders and entry paths | ✅ Done | Folders zipped recursively with relative paths; unzip recreates the tree |
+| 2 | High | Fast, safe extraction | ✅ Done | Buffered copy, Zip Slip checks, MIME type from the extension |
+| 3 | High | Reliable error reporting | ✅ Done | Every failure reaches `onError` |
+| 4 | High | Progress reporting | ✅ Done | `onProgress` with `WZipProgress` |
+| 5 | High | Cancellation | ✅ Done | `WZipTask.cancel()`, partial output deleted |
+| 6 | High | Main-thread callbacks / coroutines | ✅ Done | Main thread by default; `zipAwait`, `unzipAwait`, `listAwait` |
+| 7 | High | Lower `minSdk` | ✅ Done | 34 → 31 (Android 12) |
+| 8 | Medium | Password protection / encryption | ⏸ Not selected | Large effort without a third-party library |
+| 9 | Medium | Compression level and method | ✅ Done | STORED or DEFLATED, level 0–9 |
+| 10 | Medium | Zip64 | ⏸ Not selected | Untested; listing falls back to a scan |
+| 11 | Medium | List and inspect entries | ✅ Done | `list` / `listAwait` |
+| 12 | Medium | Extract one entry or a selection | ✅ Done | `extractOnly`, `WZipEntryFilter` |
+| 13 | Medium | Change an existing archive | ⏸ Not selected | |
+| 14 | Medium | Conflict policy on extraction | ✅ Done | `OVERWRITE`, `SKIP`, `RENAME` |
+| 15 | Medium | Keep metadata | ✅ Done | Timestamps, archive comment, charset |
+| 16 | Medium | Stream, `File` and `Uri` input | ✅ Done | `WZipSource` / `WZipTarget` |
+| 17 | Lower | Split or spanned archives | Open | |
+| 18 | Lower | Other formats (7z, tar.gz, tar.xz, RAR) | ✖ Dropped | wZip stays zip-only; other formats add complexity and, for 7z and xz, third-party dependencies (decided 2026-12-08) |
+| 19 | Lower | Integrity check / test mode | Open | Verify each entry's CRC without writing output |
+| 20 | Lower | Java-friendly builder or options object | ✅ Done | `WZipOptions.Builder` |
+| 21 | Lower | Tests, CI and published KDoc | ◐ Partly done | Unit and instrumented tests done; no CI and no generated API docs |
 
-### Lower priority: wider scope
-17. **Split or spanned archives** (zip4j).
-18. **Other formats (out of scope):** wZip supports only the zip format. Creating or extracting 7z, tar.gz, tar.xz, RAR and similar formats was considered and dropped (2026-12-08) because it adds complexity and, for 7z and xz, third-party dependencies.
-19. **Integrity checking and test mode** (CRC verification without writing output).
-20. **Java-friendly builder or options object** in place of positional parameters.
-21. **Unit and instrumented tests, CI, and published KDoc.**
+Items 9–16 were built with only the Android SDK and `java.*`, adding no dependencies. Listing reads the central directory with a small `java.nio` reader (`CentralDirectory.kt`) that works for files and seekable `content://` descriptors; other sources are scanned with `ZipInputStream`. Selective extraction is a single streaming pass that skips unselected entries.
 
-### Selected for implementation (decided and implemented 2026-12-08)
+## 4. Open items
 
-| # | Item | Status | Scope |
-|---|---|---|---|
-| 1 | Folders and entry paths | ✅ Done | Walk `DocumentFile` trees when zipping and store relative paths (`dir/sub/file.txt`). On unzip, create the subfolders and handle folder entries |
-| 2 | Fast, safe extraction | ✅ Done | Copy through a buffer; reject entries that are absolute or contain `..`; get the MIME type from `MimeTypeMap` |
-| 3 | Reliable error reporting | ✅ Done | Open every stream inside the `try`, so any failure reaches `onError` |
-| 4 | Progress reporting | ✅ Done | New progress callback with bytes and entries done out of the total |
-| 5 | Cancellation | ✅ Done | `zip`/`unzip` return a handle with `cancel()`. The worker checks for it between buffers, deletes partial output and reports the cancellation |
-| 6 | Main-thread callbacks / coroutines | ✅ Done | Deliver callbacks on the main thread by default (with an option to choose), and add `suspend` versions of the APIs |
-| 7 | Lower `minSdk` | ✅ Done | Lowered from 34 to 31 (Android 12) in `wzip` and `app` |
+**Features**
+- Item 17: split or spanned archives.
+- Item 19: integrity check / test mode.
+- Item 21: CI to run the tests, and published API documentation (KDoc).
+- Not selected: items 8 (encryption), 10 (Zip64) and 13 (changing an existing archive).
 
-### Medium priority selected for implementation (decided and implemented 2026-12-08)
+**Release**
+- Merge `enhancements_2_0_0` into `master`, then create and push the `2.0.0` tag. The JitPack build has not been tested yet; it runs when the tag is pushed.
 
-| # | Item | Status | Scope |
-|---|---|---|---|
-| 8 | Password protection / encryption | ⏸ Not selected | — |
-| 9 | Compression level and method | ✅ Done | Options object with STORE or DEFLATE and a level from 0 to 9 (default DEFLATE, level 6) |
-| 10 | Zip64 | ⏸ Not selected | — |
-| 11 | List and inspect entries | ✅ Done | Return each entry's name, folder flag, compressed and uncompressed size, CRC, timestamp and comment, without extracting |
-| 12 | Extract one entry or a selection | ✅ Done | Extract only the entries chosen by name or filter, keeping their paths |
-| 13 | Change an existing archive | ⏸ Not selected | — |
-| 14 | Conflict policy on extraction | ✅ Done | `OVERWRITE` (current behaviour, default), `SKIP` or `RENAME` when the extracted file already exists |
-| 15 | Keep metadata | ✅ Done | Write and read timestamps and the archive comment; choose the charset for entry names (default UTF-8) |
-| 16 | Stream, `File` and `Uri` input | ✅ Done | Accept `InputStream`/`OutputStream`, `File` and `Uri` as well as `DocumentFile` |
+**Decisions**
+- `kotlinx-coroutines-android` (JetBrains) is a third-party dependency, added in 2.0.0 for the suspend functions. Keep it, or remove or rewrite the `...Await` functions to follow the no-third-party rule strictly.
 
-Implemented with only the Android SDK and `java.*` (no new dependencies). Items 9, 14 and 15 share `WZipOptions`, whose builder also covers lower-priority item 20. Item 11 reads the central directory with a small `java.nio` reader (`CentralDirectory.kt`), which works for files and for seekable `content://` descriptors; other sources are scanned with `ZipInputStream`. Item 12 extracts in one streaming pass, skipping unselected entries. Item 15's timestamps can only be applied to `File`/`file://` destinations, because the Storage Access Framework can't set them.
+**Testing gaps**
+- Folders picked through the system file picker (tree `content://` URIs).
+- Extracting with `RENAME` into a document folder rather than a `File` folder.
 
-## 4. Suggested roadmap
-1. Fix the correctness issues (items 1–3) and lower `minSdk`.
-2. Add an options object plus progress, cancellation and coroutine APIs (items 4–6, 9, 14, 20).
-3. Add listing, single-entry extraction and Zip64 testing (items 10–12).
-4. Add encryption (item 8), either by building it in or by wrapping zip4j behind wZip's SAF-friendly API.
+**Cleanups**
+- The library declares `appcompat` and `core-ktx` but doesn't use them.
+- The sample app doesn't demonstrate options, listing or the new source and target types.
 
 ## Sources
 - zip4j README: https://sources.debian.org/src/zip4j/2.11.5-1/README.md
