@@ -20,6 +20,13 @@ This is a major release: code compiled against 1.x must be rebuilt, and the call
 - Optional `onProgress` callback with `WZipProgress` (bytes, entries, current entry), at most every 100 ms.
 - `WZip.zipAwait` / `WZip.unzipAwait` suspend functions; cancelling the coroutine cancels the operation.
 - Extracted files get a MIME type from their extension.
+- `WZipOptions` (builder): compression method (STORED or DEFLATED) and level 0–9, conflict policy (`OVERWRITE`, `SKIP`, `RENAME`), charset for entry names, archive comment, timestamp preservation, and an entry filter.
+- `WZip.list` / `WZip.listAwait` read an archive's entries (name, sizes, CRC, time, comment, method) and comment without extracting.
+- Selective extraction with `WZipOptions.Builder.extractOnly(names)` or a custom `WZipEntryFilter`.
+- Timestamps are stored when zipping and applied when extracting to a `File` destination.
+- `WZipSource` and `WZipTarget` accept `DocumentFile`, `File`, `Uri` and streams; new `zip`, `unzip`, `zipAwait` and `unzipAwait` overloads take them along with `WZipOptions`. Streams passed in are never closed.
+- `WZipCallback.onZipComplete(worker, WZipTarget)` reports completion for every target, including streams.
+- No new dependencies: everything is built on the Android SDK and `java.util.zip`.
 
 ### Fixed
 - Unzip copied one byte at a time; it now uses a 256 KB buffer.

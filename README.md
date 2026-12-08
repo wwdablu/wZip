@@ -62,6 +62,31 @@ Cancelling the coroutine cancels the operation and deletes the partial output. E
 
 Requires Android 12 (API 31) or later.
 
+### Sources, targets and options
+`WZipSource` and `WZipTarget` wrap a `DocumentFile`, `File`, `Uri` or stream. `WZipOptions` controls compression, conflicts, timestamps, charset and which entries to extract.
+~~~
+val options = WZipOptions.Builder()
+    .compressionLevel(9)                                   // or compressionMethod(STORED)
+    .archiveComment("Nightly backup")
+    .build()
+zip(context, listOf(WZipSource.of(folderFile)), WZipTarget.of(zipFile), "Zipper", callback, options)
+
+val extractOptions = WZipOptions.Builder()
+    .conflictPolicy(WZipOptions.ConflictPolicy.RENAME)     // OVERWRITE (default), SKIP or RENAME
+    .extractOnly(listOf("docs/", "readme.txt"))            // or entryFilter { it.size < 10_000_000 }
+    .build()
+unzip(context, WZipSource.of(zipUri), WZipTarget.of(treeUri), "Unzipper", callback, extractOptions)
+~~~
+Stored timestamps are applied when extracting to a `File` (the Storage Access Framework can't set them). Streams you pass in are never closed. To be told when a zip written to an `OutputStream` finishes, override `onZipComplete(worker, target: WZipTarget)`.
+
+### Listing an archive
+~~~
+val archive = WZip.listAwait(context, WZipSource.of(zipUri))   // or WZip.list(...) on a background thread
+archive.comment
+archive.entries.forEach { println("${it.name} ${it.size} ${it.lastModified}") }
+~~~
+Files and file-backed documents are listed from the central directory. Streams are scanned from start to end instead, and comments aren't available then.
+
 ## Migrating from 1.x
 Version 2.0.0 has breaking changes; see [CHANGELOG.md](CHANGELOG.md). In short:
 - Callbacks now arrive on the main thread. Pass `deliverOnMainThread = false` for the 1.x behaviour.

@@ -5,7 +5,7 @@ import java.util.concurrent.Executor
 
 /** Forwards callbacks through [executor], or directly on the calling thread when it is null. */
 internal class DispatchingCallback(
-    private val target: WZipCallback,
+    private val delegate: WZipCallback,
     private val executor: Executor?
 ) : WZipCallback {
 
@@ -15,20 +15,23 @@ internal class DispatchingCallback(
     }
 
     override fun onStart(worker: String, mode: WZipCallback.Mode) =
-        post { target.onStart(worker, mode) }
+        post { delegate.onStart(worker, mode) }
 
     override fun onZipComplete(worker: String, zipFile: DocumentFile) =
-        post { target.onZipComplete(worker, zipFile) }
+        post { delegate.onZipComplete(worker, zipFile) }
+
+    override fun onZipComplete(worker: String, target: WZipTarget) =
+        post { delegate.onZipComplete(worker, target) }
 
     override fun onUnzipComplete(worker: String, extractedFolder: DocumentFile) =
-        post { target.onUnzipComplete(worker, extractedFolder) }
+        post { delegate.onUnzipComplete(worker, extractedFolder) }
 
     override fun onError(worker: String, e: Exception, mode: WZipCallback.Mode) =
-        post { target.onError(worker, e, mode) }
+        post { delegate.onError(worker, e, mode) }
 
     override fun onProgress(worker: String, mode: WZipCallback.Mode, progress: WZipProgress) =
-        post { target.onProgress(worker, mode, progress) }
+        post { delegate.onProgress(worker, mode, progress) }
 
     override fun onCancelled(worker: String, mode: WZipCallback.Mode) =
-        post { target.onCancelled(worker, mode) }
+        post { delegate.onCancelled(worker, mode) }
 }

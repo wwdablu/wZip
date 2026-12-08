@@ -25,6 +25,15 @@ interface WZipCallback {
 
     fun onError(worker: String, e: Exception, mode: Mode)
 
+    /**
+     * Called when a zip finishes, with the [target] it was written to. The default forwards to
+     * [onZipComplete] with the target's [DocumentFile]. Override it to be told when a zip written
+     * to an `OutputStream` finishes, since that target has no [DocumentFile]. Optional.
+     */
+    fun onZipComplete(worker: String, target: WZipTarget) {
+        target.documentFile?.let { onZipComplete(worker, it) }
+    }
+
     /** Called at most every 100 ms while the operation runs, and once at the end. Optional. */
     fun onProgress(worker: String, mode: Mode, progress: WZipProgress) {}
 

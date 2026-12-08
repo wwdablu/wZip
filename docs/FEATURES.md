@@ -80,6 +80,22 @@ _Prepared 2026-12-08 against `master` @ 97f2a4d._
 | 6 | Main-thread callbacks / coroutines | ✅ Done | Deliver callbacks on the main thread by default (with an option to choose), and add `suspend` versions of the APIs |
 | 7 | Lower `minSdk` | ✅ Done | Lowered from 34 to 31 (Android 12) in `wzip` and `app` |
 
+### Medium priority selected for implementation (decided and implemented 2026-12-08)
+
+| # | Item | Status | Scope |
+|---|---|---|---|
+| 8 | Password protection / encryption | ⏸ Not selected | — |
+| 9 | Compression level and method | ✅ Done | Options object with STORE or DEFLATE and a level from 0 to 9 (default DEFLATE, level 6) |
+| 10 | Zip64 | ⏸ Not selected | — |
+| 11 | List and inspect entries | ✅ Done | Return each entry's name, folder flag, compressed and uncompressed size, CRC, timestamp and comment, without extracting |
+| 12 | Extract one entry or a selection | ✅ Done | Extract only the entries chosen by name or filter, keeping their paths |
+| 13 | Change an existing archive | ⏸ Not selected | — |
+| 14 | Conflict policy on extraction | ✅ Done | `OVERWRITE` (current behaviour, default), `SKIP` or `RENAME` when the extracted file already exists |
+| 15 | Keep metadata | ✅ Done | Write and read timestamps and the archive comment; choose the charset for entry names (default UTF-8) |
+| 16 | Stream, `File` and `Uri` input | ✅ Done | Accept `InputStream`/`OutputStream`, `File` and `Uri` as well as `DocumentFile` |
+
+Implemented with only the Android SDK and `java.*` (no new dependencies). Items 9, 14 and 15 share `WZipOptions`, whose builder also covers lower-priority item 20. Item 11 reads the central directory with a small `java.nio` reader (`CentralDirectory.kt`), which works for files and for seekable `content://` descriptors; other sources are scanned with `ZipInputStream`. Item 12 extracts in one streaming pass, skipping unselected entries. Item 15's timestamps can only be applied to `File`/`file://` destinations, because the Storage Access Framework can't set them.
+
 ## 4. Wishlist: more archive formats
 
 wZip should create and extract the most widely used formats beyond `.zip`:
