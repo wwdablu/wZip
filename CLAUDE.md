@@ -23,15 +23,15 @@ Android library (Kotlin) that creates, extracts and lists zip archives from `Doc
   - `CentralDirectory.kt` — `java.nio` reader of the zip central directory over a `FileChannel` (files and seekable `content://` descriptors). Zip64 → `Zip64Exception`, and `list` falls back to scanning.
   - `WZipEntry.kt` — `WZipEntry`, `WZipArchive` (result of `list`/`listAwait`).
   - `Streams.kt` — non-closing and counting stream wrappers, `UniqueNames` for `RENAME`.
-- `app/` — sample app (`com.wwdablu.soumya.wzipsample`). `MainActivity` builds Documents/`msdir` (with an `inner/` subfolder), zips the folder to Documents/`wzip_test.zip`, then unzips into `msdir_extracted`, showing progress in a `TextView`.
+- `app/` — sample app (`com.wwdablu.soumya.wzipsample`). `MainActivity` has five demo buttons plus Cancel, a progress bar and a log: (1) callback `zip` then `unzip` with `File` sources/targets and options, (2) `listAwait`, (3) `unzipAwait` with `extractOnly` + `RENAME`, (4) stream sources and an `OutputStream` target in memory, (5) unzip into a folder from `OpenDocumentTree` (`content://` tree `Uri`). Coroutines run in a `MainScope` cancelled in `onDestroy`. Files go to Documents/`wZipSample`; on API 29 it uses `getExternalFilesDir(DIRECTORY_DOCUMENTS)` instead, because scoped storage blocks public Documents there.
 
 ## Build
 
 - AGP 8.2.0, Kotlin 1.9.22, Gradle wrapper 8.2, Java 17.
-- `compileSdk`/`targetSdk` 34; `minSdk` 31 (Android 12) in both modules.
+- `compileSdk`/`targetSdk` 34; `minSdk` 29 (Android 10) in both modules. Library code may only use APIs up to 29 (lint `NewApi` checks this); it currently needs at most API 28.
 - The shell has no `JAVA_HOME`/`ANDROID_HOME` set: use `JAVA_HOME=~/Library/Java/JavaVirtualMachines/openjdk-17.0.2/Contents/Home ANDROID_HOME=~/Library/Android/sdk`.
-- Commands: `./gradlew :wzip:assembleRelease`, `./gradlew :app:installDebug`, `./gradlew :wzip:testDebugUnitTest`, `./gradlew :wzip:connectedDebugAndroidTest` (needs a device; AVD `Pixel_Tablet` exists, API 35).
-- Tests (19 unit, 29 instrumented, all passing on the API 35 emulator as of 2026-12-08). JVM: `EntryPathsTest`, `ProgressReporterTest`, `UniqueNamesTest`, `WZipOptionsTest`, `CentralDirectoryTest` (compares against `java.util.zip.ZipFile`). Instrumented: `WZipInstrumentedTest` (round trip, overwrite, Zip Slip, errors, cancellation for thread and coroutine APIs, main-thread delivery) and `WZipOptionsInstrumentedTest` (compression, listing incl. a MediaStore `content://` Uri, selective extraction, conflict policies, timestamps, charset, streams, `file://` Uris, callback targets). AndroidX test libraries.
+- Commands: `./gradlew :wzip:assembleRelease`, `./gradlew :app:installDebug`, `./gradlew :wzip:testDebugUnitTest`, `./gradlew :wzip:connectedDebugAndroidTest` (needs a device; AVDs `Pixel_Tablet` (API 35) and `wZip_API_29` (Android 10) exist).
+- Tests (19 unit, 29 instrumented, all passing on the API 29 and API 35 emulators as of 2026-12-09). JVM: `EntryPathsTest`, `ProgressReporterTest`, `UniqueNamesTest`, `WZipOptionsTest`, `CentralDirectoryTest` (compares against `java.util.zip.ZipFile`). Instrumented: `WZipInstrumentedTest` (round trip, overwrite, Zip Slip, errors, cancellation for thread and coroutine APIs, main-thread delivery) and `WZipOptionsInstrumentedTest` (compression, listing incl. a MediaStore `content://` Uri, selective extraction, conflict policies, timestamps, charset, streams, `file://` Uris, callback targets). AndroidX test libraries.
 
 ## Constraints
 

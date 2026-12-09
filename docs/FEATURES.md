@@ -20,8 +20,8 @@ _First prepared 2026-12-08 against `master` @ 97f2a4d (version 1.2.0). Updated 2
 | Cancellation | `WZipTask.cancel()`; the partial archive, or everything extraction created, is deleted | `WZipTask.kt`, `ArchiveEngine.kt` |
 | Error reporting | Every failure, including invalid input and streams that can't be opened, reaches `onError` (or is thrown by the suspend functions) | `WZip.kt` |
 | Dependencies | Only the Android SDK, `java.util.zip` / `java.nio`, AndroidX and `kotlinx-coroutines-android` | `wzip/build.gradle` |
-| Platform | `minSdk` 31 (Android 12), `targetSdk` 34 | `wzip/build.gradle` |
-| Tests | 19 JVM unit tests and 29 instrumented tests (passing on an Android 15 emulator) | `wzip/src/test`, `wzip/src/androidTest` |
+| Platform | `minSdk` 29 (Android 10), `targetSdk` 34 | `wzip/build.gradle` |
+| Tests | 19 JVM unit tests and 29 instrumented tests (passing on Android 10 and Android 15 emulators) | `wzip/src/test`, `wzip/src/androidTest` |
 | Distribution | Version 2.0.0, set up for JitPack (`maven-publish`, `jitpack.yml` with JDK 17) | `wzip/build.gradle`, `jitpack.yml` |
 
 ### Current limitations
@@ -31,7 +31,7 @@ _First prepared 2026-12-08 against `master` @ 97f2a4d (version 1.2.0). Updated 2
 - Timestamps can only be restored to `File` / `file://` destinations, because the Storage Access Framework can't set them.
 - Listing a stream, or a provider without random access, can't return comments.
 - `onProgress` for the suspend functions is called on the IO thread.
-- Requires Android 12 or later.
+- Requires Android 10 or later.
 
 ## 2. Comparable open-source libraries
 
@@ -60,7 +60,7 @@ The gaps found in the 1.2.0 review, ordered by value, and what happened to each.
 | 4 | High | Progress reporting | ✅ Done | `onProgress` with `WZipProgress` |
 | 5 | High | Cancellation | ✅ Done | `WZipTask.cancel()`, partial output deleted |
 | 6 | High | Main-thread callbacks / coroutines | ✅ Done | Main thread by default; `zipAwait`, `unzipAwait`, `listAwait` |
-| 7 | High | Lower `minSdk` | ✅ Done | 34 → 31 (Android 12) |
+| 7 | High | Lower `minSdk` | ✅ Done | 34 → 29 (Android 10), tested on an Android 10 emulator |
 | 8 | Medium | Password protection / encryption | ⏸ Not selected | Large effort without a third-party library |
 | 9 | Medium | Compression level and method | ✅ Done | STORED or DEFLATED, level 0–9 |
 | 10 | Medium | Zip64 | ⏸ Not selected | Untested; listing falls back to a scan |
@@ -98,7 +98,6 @@ Items 9–16 were built with only the Android SDK and `java.*`, adding no depend
 
 **Cleanups**
 - The library declares `appcompat` and `core-ktx` but doesn't use them.
-- The sample app doesn't demonstrate options, listing or the new source and target types.
 
 ## Sources
 - zip4j README: https://sources.debian.org/src/zip4j/2.11.5-1/README.md

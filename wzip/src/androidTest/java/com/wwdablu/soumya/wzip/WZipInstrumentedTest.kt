@@ -151,7 +151,7 @@ class WZipInstrumentedTest {
             deliverOnMainThread = false)
         assertTrue(result.done.await(30, TimeUnit.SECONDS))
 
-        assertTrue(result.cancelled)
+        assertTrue("completed=${result.completed} error=${result.error}", result.cancelled)
         assertFalse(result.completed)
         assertFalse(archive.exists())
         assertTrue(result.task!!.isFinished)
@@ -170,7 +170,7 @@ class WZipInstrumentedTest {
         result.task = WZip.unzip(context, doc(archive), doc(out), "u", result, deliverOnMainThread = false)
         assertTrue(result.done.await(30, TimeUnit.SECONDS))
 
-        assertTrue(result.cancelled)
+        assertTrue("completed=${result.completed} error=${result.error}", result.cancelled)
         assertEquals(listOf("keep.txt"), out.list()!!.toList())
     }
 

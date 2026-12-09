@@ -17,7 +17,7 @@ An Android library to create, extract and list **zip** archives. It works with t
 - Callbacks on the main thread, or Kotlin `suspend` functions.
 - Protection against "Zip Slip": entries with `..` or absolute paths are rejected.
 
-Requires **Android 12 (API 31)** or later. wZip supports the zip format only.
+Requires **Android 10 (API 29)** or later. wZip supports the zip format only.
 
 ## Installation
 
@@ -218,11 +218,19 @@ Version 2.0.0 has breaking changes; see [CHANGELOG.md](CHANGELOG.md) for the ful
 - `zip` and `unzip` return a `WZipTask`. Existing calls compile unchanged, but code compiled against 1.x must be rebuilt.
 - Unzip overwrites existing files by default.
 - The public `BaseWorker` class was removed.
-- `minSdk` is now 31, and the library depends on `kotlinx-coroutines-android`.
+- `minSdk` is now 29, and the library depends on `kotlinx-coroutines-android`.
 
 ## Sample app
 
-The `app` module creates a folder with a sub-folder under Documents, zips it with progress updates, then extracts it again.
+The `app` module has one button per feature, with a progress bar, a **Cancel** button and a log:
+
+1. **Zip, then unzip (callbacks):** `WZip.zip` / `WZip.unzip` with `File` sources and targets, compression level 9, an archive comment and `ConflictPolicy.OVERWRITE`.
+2. **List the archive:** `listAwait` prints each entry's sizes and time, and the archive comment.
+3. **Extract only `inner/` (coroutines):** `unzipAwait` with `extractOnly` and `ConflictPolicy.RENAME`. Run it twice to see `name (1).ext`.
+4. **Zip streams in memory:** a reusable stream opener and a single-use `InputStream` zipped into a `ByteArrayOutputStream`, then listed from memory.
+5. **Unzip into a picked folder:** the system folder picker returns a `content://` tree `Uri`, which is used as the `WZipTarget`.
+
+Files are written to Documents/`wZipSample`. On Android 10, where scoped storage blocks the public Documents folder, the app uses its own `Android/data/<package>/files/Documents` folder instead.
 
 ## Building and testing
 

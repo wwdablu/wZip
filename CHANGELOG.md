@@ -10,7 +10,7 @@ This is a major release: code compiled against 1.x must be rebuilt, and the call
 - Unzip overwrites files that already exist in the destination folder by default. Use `WZipOptions.ConflictPolicy.SKIP` or `RENAME` to change this.
 - Unzip reports `InvalidParameterException` through `onError` when the zip file doesn't exist.
 - The public `BaseWorker` class has been removed.
-- `minSdk` is 31 (Android 12).
+- `minSdk` is 29 (Android 10).
 - The library now depends on `kotlinx-coroutines-android` 1.7.3.
 
 ### New
