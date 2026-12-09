@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">wZipSample</string>
+    <string name="demo_zip_unzip">1. Zip, then unzip (callbacks)</string>
+    <string name="demo_list">2. List the archive</string>
+    <string name="demo_extract_only">3. Extract only inner/ (coroutines)</string>
+    <string name="demo_streams">4. Zip streams in memory</string>
+    <string name="demo_pick_folder">5. Unzip into a picked folder</string>
+    <string name="cancel">Cancel</string>
 </resources>
